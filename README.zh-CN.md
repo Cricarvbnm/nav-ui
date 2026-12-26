@@ -5,6 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![CI](https://github.com/Cricarvbnm/nav-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/Cricarvbnm/nav-ui/actions/workflows/ci.yml)
 [![Live Demo](https://img.shields.io/badge/Demo-GitHub%20Pages-success)](https://cricarvbnm.github.io/nav-ui/)
+[![Nix Flake](https://img.shields.io/badge/Nix-Flake-5277C3?logo=nixos&logoColor=white)](flake.nix)
 
 基于 **Vite**、**React Flow** 与 **ELK.js** 的 Homelab 服务拓扑导航页。只需一份带注释的 YAML 文件即可描述主机、网关、服务和依赖关系，自动生成正交避障的交互式架构图。
 
@@ -119,6 +120,22 @@ server {
 ```bash
 pnpm build
 rsync -av --delete --exclude topology.yaml dist/ /srv/nav-ui/
+```
+
+### Nix Flake
+
+直接构建静态产物：
+
+```bash
+nix build github:Cricarvbnm/nav-ui
+```
+
+或在你的 Flake 中通过 Overlay 引入：
+
+```nix
+inputs.nav-ui.url = "github:Cricarvbnm/nav-ui";
+# overlays = [ inputs.nav-ui.overlays.default ];
+# 之后直接使用 pkgs.nav-ui
 ```
 
 ### GitHub Pages

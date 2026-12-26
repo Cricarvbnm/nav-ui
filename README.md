@@ -5,6 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![CI](https://github.com/Cricarvbnm/nav-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/Cricarvbnm/nav-ui/actions/workflows/ci.yml)
 [![Live Demo](https://img.shields.io/badge/Demo-GitHub%20Pages-success)](https://cricarvbnm.github.io/nav-ui/)
+[![Nix Flake](https://img.shields.io/badge/Nix-Flake-5277C3?logo=nixos&logoColor=white)](flake.nix)
 
 An interactive homelab service topology navigation UI built with **Vite**, **React Flow**, and **ELK.js**. Describe hosts, gateways, services, and dependencies in a single annotated YAML file and get an automatic orthogonal architecture diagram.
 
@@ -119,6 +120,22 @@ server {
 ```bash
 pnpm build
 rsync -av --delete --exclude topology.yaml dist/ /srv/nav-ui/
+```
+
+### Nix Flake
+
+Build the static bundle directly:
+
+```bash
+nix build github:Cricarvbnm/nav-ui
+```
+
+Or consume via overlay in your flake:
+
+```nix
+inputs.nav-ui.url = "github:Cricarvbnm/nav-ui";
+# overlays = [ inputs.nav-ui.overlays.default ];
+# then use pkgs.nav-ui
 ```
 
 ### GitHub Pages
