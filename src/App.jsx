@@ -21,7 +21,7 @@ import {
   getSavedLang,
   normalizeLang,
 } from './i18n.js';
-import { loadExampleTopology, loadTopology } from './topology.js';
+import { loadTopology } from './topology.js';
 import { buildElkLayout } from './layout/elkLayout.js';
 import { ZoneNode } from './components/ZoneNode.jsx';
 import { ServiceNode } from './components/ServiceNode.jsx';
@@ -55,9 +55,6 @@ function TopologyApp() {
 
   const searchRef = useRef(null);
   const toastTimerRef = useRef(null);
-  const initialLangRef = useRef(lang);
-  const usingExampleRef = useRef(false);
-  const exampleReqRef = useRef(0);
 
   const t = useMemo(() => createTranslator(lang), [lang]);
   const tRef = useRef(t);
@@ -93,14 +90,13 @@ function TopologyApp() {
     [showToast, t],
   );
 
-  // Load runtime ./topology.yaml (falling back to localized example YAML in dev or demo mode)
+  // Load runtime ./topology.yaml (falling back to ./topology.example.yaml)
   useEffect(() => {
     let cancelled = false;
     async function load() {
       try {
-        const { data, isExample } = await loadTopology({ lang: initialLangRef.current });
+        const data = await loadTopology();
         if (cancelled) return;
-        usingExampleRef.current = isExample;
         const metaLang = normalizeLang(data.meta?.lang);
         if (!getSavedLang() && metaLang) {
           setLang(metaLang);
@@ -330,20 +326,6 @@ function TopologyApp() {
       // ignore storage errors
     }
     setLang(next);
-
-    if (usingExampleRef.current) {
-      const reqId = exampleReqRef.current + 1;
-      exampleReqRef.current = reqId;
-      loadExampleTopology(next)
-        .then((nextData) => {
-          if (exampleReqRef.current === reqId) {
-            setTopology(nextData);
-          }
-        })
-        .catch(() => {
-          // Keep currently displayed example if localized reload fails
-        });
-    }
   };
 
   const handleRelayout = () => {
