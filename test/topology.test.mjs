@@ -3,7 +3,14 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { loadTopology, parseTopologyYaml } from '../src/topology.js';
+import {
+  EXAMPLE_TOPOLOGY_EN_URL,
+  EXAMPLE_TOPOLOGY_ZH_URL,
+  RUNTIME_TOPOLOGY_URL,
+  loadExampleTopology,
+  loadTopology,
+  parseTopologyYaml,
+} from '../src/topology.js';
 import { MESSAGES } from '../src/i18n.js';
 import { resolveBadge, resolveToneClass } from '../src/constants.js';
 
@@ -41,31 +48,59 @@ describe('loadTopology', () => {
       calls.push(url);
       return new Response('meta:\n  title: Live\nzones: []\n', { status: 200 });
     };
-    const data = await loadTopology(mockFetch);
-    assert.deepEqual(calls, ['./topology.yaml']);
-    assert.equal(data.meta.title, 'Live');
+    const res = await loadTopology({ fetchImpl: mockFetch, lang: 'zh' });
+    assert.deepEqual(calls, [RUNTIME_TOPOLOGY_URL]);
+    assert.equal(res.source, RUNTIME_TOPOLOGY_URL);
+    assert.equal(res.isExample, false);
+    assert.equal(res.data.meta.title, 'Live');
   });
 
-  it('falls back to ./topology.example.yaml on 404 or SPA HTML response', async () => {
-    const calls404 = [];
-    const data404 = await loadTopology(async (url) => {
-      calls404.push(url);
-      if (url === './topology.yaml') return new Response('not found', { status: 404 });
-      return new Response(EXAMPLE_YAML, { status: 200 });
+  it('falls back to localized example YAML on 404 or SPA HTML response', async () => {
+    const callsZh = [];
+    const resZh = await loadTopology({
+      lang: 'zh',
+      fetchImpl: async (url) => {
+        callsZh.push(url);
+        if (url === RUNTIME_TOPOLOGY_URL) return new Response('not found', { status: 404 });
+        return new Response(EXAMPLE_ZH_YAML, { status: 200 });
+      },
     });
-    assert.deepEqual(calls404, ['./topology.yaml', './topology.example.yaml']);
-    assert.ok(data404.zones.length >= 2);
+    assert.deepEqual(callsZh, [RUNTIME_TOPOLOGY_URL, EXAMPLE_TOPOLOGY_ZH_URL]);
+    assert.equal(resZh.source, EXAMPLE_TOPOLOGY_ZH_URL);
+    assert.equal(resZh.isExample, true);
+    assert.ok(resZh.data.zones.length >= 2);
 
-    const callsHtml = [];
-    const dataHtml = await loadTopology(async (url) => {
-      callsHtml.push(url);
-      if (url === './topology.yaml') {
-        return new Response('<!doctype html><html></html>', { status: 200 });
-      }
-      return new Response(EXAMPLE_YAML, { status: 200 });
+    const callsEn = [];
+    const resEn = await loadTopology({
+      lang: 'en',
+      fetchImpl: async (url) => {
+        callsEn.push(url);
+        if (url === RUNTIME_TOPOLOGY_URL) {
+          return new Response('<!doctype html><html></html>', { status: 200 });
+        }
+        return new Response(EXAMPLE_YAML, { status: 200 });
+      },
     });
-    assert.deepEqual(callsHtml, ['./topology.yaml', './topology.example.yaml']);
-    assert.ok(dataHtml.zones.length >= 2);
+    assert.deepEqual(callsEn, [RUNTIME_TOPOLOGY_URL, EXAMPLE_TOPOLOGY_EN_URL]);
+    assert.equal(resEn.source, EXAMPLE_TOPOLOGY_EN_URL);
+    assert.equal(resEn.isExample, true);
+    assert.ok(resEn.data.zones.length >= 2);
+  });
+
+  it('loads the matching example YAML via loadExampleTopology', async () => {
+    const calls = [];
+    const mockFetch = async (url) => {
+      calls.push(url);
+      return new Response(url === EXAMPLE_TOPOLOGY_ZH_URL ? EXAMPLE_ZH_YAML : EXAMPLE_YAML, {
+        status: 200,
+      });
+    };
+
+    const zhData = await loadExampleTopology('zh', mockFetch);
+    const enData = await loadExampleTopology('en', mockFetch);
+    assert.deepEqual(calls, [EXAMPLE_TOPOLOGY_ZH_URL, EXAMPLE_TOPOLOGY_EN_URL]);
+    assert.equal(zhData.meta.title, 'Homelab 服务拓扑');
+    assert.equal(enData.meta.title, 'Homelab Topology');
   });
 });
 
