@@ -1,10 +1,5 @@
 import React from 'react';
-import {
-  BaseEdge,
-  EdgeLabelRenderer,
-  getSmoothStepPath,
-  useInternalNode,
-} from '@xyflow/react';
+import { BaseEdge, EdgeLabelRenderer, getSmoothStepPath, useInternalNode } from '@xyflow/react';
 
 function buildRoundedPolyline(points, radius = 8) {
   if (!points || points.length < 2) return '';
@@ -130,11 +125,7 @@ export function OrthogonalEdge({
       <BaseEdge
         id={id}
         path={edgePath}
-        className={[
-          'ortho-edge-path',
-          isActive && 'active',
-          isDimmed && 'dimmed',
-        ]
+        className={['ortho-edge-path', isActive && 'active', isDimmed && 'dimmed']
           .filter(Boolean)
           .join(' ')}
         style={{

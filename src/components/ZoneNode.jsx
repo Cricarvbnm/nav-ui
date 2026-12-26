@@ -1,5 +1,5 @@
 import React from 'react';
-import { getExposureMeta } from '../constants.js';
+import { resolveBadge, resolveToneClass } from '../constants.js';
 
 export function ZoneNode({ data }) {
   const {
@@ -7,6 +7,8 @@ export function ZoneNode({ data }) {
     isSelected,
     gatewaySelected,
     gatewayDimmed,
+    badges,
+    t,
     onSelectZone,
     onSelectGateway,
     onHoverNode,
@@ -15,6 +17,7 @@ export function ZoneNode({ data }) {
 
   const networks = zone.networks || [];
   const gw = zone.gateway;
+  const gwBadge = gw ? resolveBadge(gw.badge, badges) : null;
 
   return (
     <div className={`zone-card${isSelected ? ' selected' : ''}`}>
@@ -33,20 +36,20 @@ export function ZoneNode({ data }) {
         {networks.length > 0 && (
           <div className="zone-nets nodrag">
             {networks.map((net, idx) => {
-              const exp = getExposureMeta(net.kind);
+              const toneCls = resolveToneClass(net.tone || net.badge, badges);
               const target = net.host || net.ip || '';
               return (
                 <button
                   key={`${net.scope}-${idx}`}
                   type="button"
                   className="zone-net-row"
-                  title={`点击复制 ${target}`}
+                  title={t('clickToCopy', target)}
                   onClick={(e) => {
                     e.stopPropagation();
                     onCopy?.(target);
                   }}
                 >
-                  <span className={`badge ${exp.cls}`}>{net.scope}</span>
+                  <span className={`badge ${toneCls}`}>{net.scope}</span>
                   <span className="zone-net-host">{net.host || net.ip}</span>
                 </button>
               );
@@ -67,11 +70,11 @@ export function ZoneNode({ data }) {
         >
           <div className="zone-gw-main">
             <span className="zone-gw-name">{gw.name}</span>
-            <span className="zone-gw-sub">{gw.port} · {gw.role}</span>
+            <span className="zone-gw-sub">
+              {gw.port} · {gw.role}
+            </span>
           </div>
-          <span className={`badge ${getExposureMeta(gw.exposure).cls}`}>
-            {getExposureMeta(gw.exposure).label}
-          </span>
+          {gwBadge && <span className={`badge ${gwBadge.cls}`}>{gwBadge.label}</span>}
         </div>
       )}
     </div>

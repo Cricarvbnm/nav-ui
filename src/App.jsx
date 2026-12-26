@@ -14,6 +14,14 @@ import {
 import '@xyflow/react/dist/style.css';
 
 import { THEME_KEY, isLightTheme } from './constants.js';
+import {
+  LANG_KEY,
+  createTranslator,
+  detectInitialLang,
+  getSavedLang,
+  normalizeLang,
+} from './i18n.js';
+import { loadTopology } from './topology.js';
 import { buildElkLayout } from './layout/elkLayout.js';
 import { ZoneNode } from './components/ZoneNode.jsx';
 import { ServiceNode } from './components/ServiceNode.jsx';
@@ -41,11 +49,26 @@ function TopologyApp() {
   const [searchQuery, setSearchQuery] = useState('');
   const [showLabels, setShowLabels] = useState(false);
   const [light, setLight] = useState(() => isLightTheme());
+  const [lang, setLang] = useState(() => detectInitialLang());
   const [toast, setToast] = useState('');
   const [layoutVersion, setLayoutVersion] = useState(0);
 
   const searchRef = useRef(null);
   const toastTimerRef = useRef(null);
+
+  const t = useMemo(() => createTranslator(lang), [lang]);
+
+  useEffect(() => {
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  }, [lang]);
+
+  useEffect(() => {
+    if (topology?.meta?.title) {
+      document.title = topology.meta.title;
+    } else {
+      document.title = t('defaultTitle');
+    }
+  }, [topology, t]);
 
   const showToast = useCallback((text) => {
     setToast(text);
@@ -57,27 +80,25 @@ function TopologyApp() {
     async (text) => {
       try {
         await navigator.clipboard.writeText(text);
-        showToast(`已复制: ${text}`);
+        showToast(t('copied', text));
       } catch {
         showToast(text);
       }
     },
-    [showToast],
+    [showToast, t],
   );
 
-  // Load runtime topology.json (fallback to bundled example in local dev)
+  // Load runtime ./topology.yaml (falling back to ./topology.example.yaml)
   useEffect(() => {
     let cancelled = false;
     async function load() {
       try {
-        let res = await fetch('/topology.json', { cache: 'no-store' });
-        if (!res.ok) {
-          res = await fetch('/topology.example.json', { cache: 'no-store' });
-        }
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
+        const data = await loadTopology();
         if (cancelled) return;
-        document.title = data.meta?.title || '服务拓扑';
+        const metaLang = normalizeLang(data.meta?.lang);
+        if (!getSavedLang() && metaLang) {
+          setLang(metaLang);
+        }
         const initialLayers = new Set();
         for (const [k, cfg] of Object.entries(data.edgeTypes || {})) {
           if (cfg.enabled !== false) initialLayers.add(k);
@@ -119,12 +140,12 @@ function TopologyApp() {
         });
       })
       .catch((err) => {
-        if (!cancelled) setError(`ELK 布局失败：${String(err)}`);
+        if (!cancelled) setError(t('layoutFailed', String(err)));
       });
     return () => {
       cancelled = true;
     };
-  }, [topology, activeLayers, layoutVersion, fitView, setNodes, setEdges]);
+  }, [topology, activeLayers, layoutVersion, fitView, setNodes, setEdges, t]);
 
   const edgeColor = useCallback(
     (typeKey) => {
@@ -201,6 +222,8 @@ function TopologyApp() {
               isSelected: selected?.type === 'zone' && selected.id === n.id,
               gatewaySelected: Boolean(gw && selected?.type === 'node' && selected.id === gw.id),
               gatewayDimmed: Boolean(gw && focusId && !relatedIds.has(gw.id)),
+              badges: topology?.badges,
+              t,
               onSelectZone: handleSelectZone,
               onSelectGateway: handleSelectNode,
               onHoverNode: setHoverId,
@@ -216,12 +239,25 @@ function TopologyApp() {
             isNeighbor: Boolean(focusId && n.id !== focusId && relatedIds.has(n.id)),
             isDimmed: Boolean(focusId && !relatedIds.has(n.id)),
             isSearchHit: searchHits.has(n.id),
+            badges: topology?.badges,
+            t,
             onSelectNode: handleSelectNode,
             onHoverNode: setHoverId,
           },
         };
       }),
-    [nodes, selected, focusId, relatedIds, searchHits, handleSelectZone, handleSelectNode, copyText],
+    [
+      nodes,
+      selected,
+      focusId,
+      relatedIds,
+      searchHits,
+      topology,
+      t,
+      handleSelectZone,
+      handleSelectNode,
+      copyText,
+    ],
   );
 
   const displayEdges = useMemo(
@@ -280,9 +316,19 @@ function TopologyApp() {
     setLight(next === 'light');
   };
 
+  const toggleLang = () => {
+    const next = lang === 'zh' ? 'en' : 'zh';
+    try {
+      localStorage.setItem(LANG_KEY, next);
+    } catch {
+      // ignore storage errors
+    }
+    setLang(next);
+  };
+
   const handleRelayout = () => {
     setLayoutVersion((v) => v + 1);
-    showToast('已按 ELK 重新正交布线');
+    showToast(t('relayoutToast'));
   };
 
   return (
@@ -291,16 +337,16 @@ function TopologyApp() {
         <div className="topbar-left">
           <div className="brand">
             <span className="brand-dot" aria-hidden="true" />
-            <span>{topology?.meta?.title || '服务拓扑'}</span>
+            <span>{topology?.meta?.title || t('defaultTitle')}</span>
           </div>
-          <nav className="quick-links" aria-label="快捷入口">
+          <nav className="quick-links" aria-label={t('quickLinksLabel')}>
             {(topology?.quickLinks || []).map((link) => (
               <a
                 key={link.label}
                 className={`qlink${link.internal ? ' internal' : ''}`}
                 href={link.url}
                 target={link.internal ? undefined : '_blank'}
-                rel={link.internal ? undefined : 'noopener'}
+                rel={link.internal ? undefined : 'noopener noreferrer'}
               >
                 {link.label}
               </a>
@@ -320,13 +366,13 @@ function TopologyApp() {
                 handleFocusNode(Array.from(searchHits)[0]);
               }
             }}
-            placeholder="搜索节点 / 端口 (/)"
+            placeholder={t('searchPlaceholder')}
             autoComplete="off"
             spellCheck="false"
-            aria-label="搜索节点"
+            aria-label={t('searchLabel')}
           />
 
-          <div className="layer-filters" aria-label="连线图层过滤">
+          <div className="layer-filters" aria-label={t('layerFiltersLabel')}>
             {Object.entries(topology?.edgeTypes || {}).map(([key, cfg]) => {
               const active = activeLayers.has(key);
               return (
@@ -346,9 +392,19 @@ function TopologyApp() {
 
           <button
             type="button"
+            className="text-btn"
+            title={t('langTitle')}
+            aria-label={t('langLabel')}
+            onClick={toggleLang}
+          >
+            {t('langToggle')}
+          </button>
+
+          <button
+            type="button"
             className="icon-btn"
-            title="切换暗色 / 浅色主题"
-            aria-label="切换主题"
+            title={t('themeTitle')}
+            aria-label={t('themeLabel')}
             onClick={toggleTheme}
           >
             ◐
@@ -358,9 +414,9 @@ function TopologyApp() {
 
       <main className="canvas-wrap">
         {error ? (
-          <div className="canvas-status">加载失败：{error}</div>
+          <div className="canvas-status">{t('loadFailed', error)}</div>
         ) : !topology ? (
-          <div className="canvas-status">正在加载拓扑数据并计算 ELK 布局…</div>
+          <div className="canvas-status">{t('loading')}</div>
         ) : (
           <ReactFlow
             nodes={displayNodes}
@@ -397,21 +453,26 @@ function TopologyApp() {
               </defs>
             </svg>
 
-            <Background variant={BackgroundVariant.Dots} gap={22} size={1.25} color="var(--bg-grid)" />
+            <Background
+              variant={BackgroundVariant.Dots}
+              gap={22}
+              size={1.25}
+              color="var(--bg-grid)"
+            />
             <Controls showInteractive={false}>
               <ControlButton
                 className={`ctrl-text-btn${showLabels ? ' active' : ''}`}
-                title="常显连线标签"
+                title={t('showLabelsTitle')}
                 onClick={() => setShowLabels((v) => !v)}
               >
-                标签
+                {t('showLabels')}
               </ControlButton>
               <ControlButton
                 className="ctrl-text-btn"
-                title="按 ELK 重新计算正交避障布线"
+                title={t('relayoutTitle')}
                 onClick={handleRelayout}
               >
-                重排
+                {t('relayout')}
               </ControlButton>
             </Controls>
             <MiniMap
@@ -428,6 +489,8 @@ function TopologyApp() {
         topology={topology}
         nodeMap={nodeMap}
         zoneMap={zoneMap}
+        badges={topology?.badges}
+        t={t}
         onClose={() => setSelected(null)}
         onCopy={copyText}
         onFocusNode={handleFocusNode}

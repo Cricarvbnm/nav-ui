@@ -1,0 +1,222 @@
+# Example topology configuration for nav-ui.
+# Copy this file to `public/topology.yaml` (or serve `topology.yaml` alongside `dist/`)
+# and customize it to match your own homelab.
+
+meta:
+  # Shown in the top bar and browser <title>.
+  title: Homelab Topology
+  subtitle: Example multi-node topology
+  # Optional default UI language: "en" or "zh".
+  # Falls back to the browser language when omitted.
+  # lang: en
+
+# Optional shortcut buttons displayed in the top bar.
+quickLinks:
+  - label: Jellyfin
+    url: https://jellyfin.example.ts.net
+  - label: Grafana
+    url: https://grafana.example.ts.net
+  # Set internal: true to open in the same tab.
+  - label: Docs
+    url: https://github.com/Cricarvbnm/nav-ui
+
+# Optional badge dictionary referenced by `nodes[].badge`, `gateway.badge`,
+# and `zones[].networks[].badge`.
+# Available visual tones: orange, green, blue, sky, purple, neutral.
+# Any undeclared badge key still renders with the neutral tone.
+badges:
+  public:
+    label: Public
+    tone: orange
+  tailscale:
+    label: Tailscale
+    tone: green
+  lan:
+    label: LAN
+    tone: blue
+  storage:
+    label: Storage
+    tone: sky
+  local:
+    label: Local
+    tone: neutral
+
+# Edge categories displayed as filter pills in the top bar.
+# Each key is referenced by `edges[].type`.
+edgeTypes:
+  service:
+    label: Service
+    colorDark: '#34d399'
+    colorLight: '#059669'
+    dashed: false
+    enabled: true
+  proxy:
+    label: Proxy
+    colorDark: '#a78bfa'
+    colorLight: '#7c3aed'
+    dashed: false
+    enabled: true
+  tunnel:
+    label: Tunnel
+    colorDark: '#fb923c'
+    colorLight: '#ea580c'
+    dashed: false
+    enabled: true
+  storage:
+    label: Storage
+    colorDark: '#38bdf8'
+    colorLight: '#0284c7'
+    dashed: true
+    enabled: true
+
+# Zones represent physical hosts, VMs, or cloud instances.
+zones:
+  - id: homelab
+    title: Homelab Server
+    tag: arch-linux
+    # Clickable network addresses shown in the zone header.
+    # Each entry may set `badge` (looked up in `badges`) or a direct `tone`.
+    networks:
+      - scope: Tailscale
+        badge: tailscale
+        host: lab.example.ts.net
+        ip: 100.64.0.10
+      - scope: LAN
+        badge: lan
+        host: lab.local
+        ip: 192.168.1.10
+    # Optional embedded reverse-proxy / ingress bar inside the zone header.
+    gateway:
+      id: gw-lab-caddy
+      name: Caddy
+      badge: tailscale
+      port: ':443'
+      role: Internal HTTPS reverse proxy
+      runtime: systemd
+      summary: Terminates Tailscale TLS and routes requests to local services.
+      endpoints:
+        - https://lab.example.ts.net
+    # Service cards rendered inside the zone container.
+    nodes:
+      - id: svc-anistack
+        name: ANI-RSS
+        badge: tailscale
+        port: ':7789'
+        role: Automated anime subscription
+        runtime: podman-compose
+        url: https://anirss.example.ts.net
+        summary: Watches RSS feeds and dispatches torrent tasks to qBittorrent.
+        endpoints:
+          - https://anirss.example.ts.net
+          - http://127.0.0.1:7789
+      - id: svc-qb
+        name: qBittorrent
+        badge: tailscale
+        port: ':8080 / BT :6881'
+        role: Torrent download client
+        runtime: podman-compose
+        url: https://qb.example.ts.net
+        summary: Downloads media onto the shared volume for atomic hardlinks.
+        endpoints:
+          - https://qb.example.ts.net
+      - id: svc-jellyfin
+        name: Jellyfin
+        badge: tailscale
+        port: ':8096'
+        role: Media streaming server
+        runtime: podman-compose
+        url: https://jellyfin.example.ts.net
+        summary: Serves the organized media library with hardware transcoding.
+        endpoints:
+          - https://jellyfin.example.ts.net
+      - id: svc-grafana
+        name: Grafana
+        badge: lan
+        port: ':3000'
+        role: Metrics dashboard
+        runtime: systemd
+        url: https://grafana.example.ts.net
+        summary: Visualizes host and service health metrics across nodes.
+        endpoints:
+          - https://grafana.example.ts.net
+      - id: svc-storage
+        name: Media Pool
+        badge: storage
+        port: /storage
+        role: Shared Btrfs volume
+        runtime: btrfs
+        summary: Persistent media and download mount supporting hardlinks.
+        endpoints:
+          - /storage/media
+
+  - id: edge-vps
+    title: Edge VPS
+    tag: debian
+    networks:
+      - scope: Public
+        badge: public
+        host: edge.example.com
+      - scope: Tailscale
+        badge: tailscale
+        host: edge.example.ts.net
+        ip: 100.64.0.20
+    gateway:
+      id: gw-vps-caddy
+      name: Caddy Edge
+      badge: public
+      port: ':443'
+      role: Public TLS ingress
+      runtime: systemd
+      summary: Public reverse proxy with automatic ACME certificates.
+      endpoints:
+        - https://edge.example.com
+    nodes:
+      - id: svc-frps
+        name: frps
+        badge: public
+        port: ':7000'
+        role: Reverse tunnel server
+        runtime: systemd
+        summary: Exposes selected internal services securely without opening home ports.
+        endpoints:
+          - edge.example.com:7000
+      - id: svc-mihomo
+        name: Mihomo
+        badge: public
+        port: ':8443'
+        role: Proxy egress node
+        runtime: systemd
+        summary: Encrypted outbound proxy endpoint sharing TLS certificates from Caddy.
+        endpoints:
+          - edge.example.com:8443
+
+# Directed edges connecting node IDs (within or across zones).
+edges:
+  - from: svc-anistack
+    to: svc-qb
+    type: service
+    label: add torrent
+  - from: svc-qb
+    to: svc-storage
+    type: storage
+    label: write
+  - from: svc-anistack
+    to: svc-storage
+    type: storage
+    label: hardlink
+  - from: svc-jellyfin
+    to: svc-storage
+    type: storage
+    label: read
+  - from: svc-grafana
+    to: svc-frps
+    type: tunnel
+    label: metrics tunnel
+  - from: svc-qb
+    to: svc-mihomo
+    type: proxy
+    label: egress
+  - from: svc-jellyfin
+    to: svc-mihomo
+    type: proxy
+    label: metadata

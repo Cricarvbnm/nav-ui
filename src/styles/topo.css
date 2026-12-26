@@ -253,7 +253,10 @@
   justify-content: space-between;
   gap: 8px;
   cursor: pointer;
-  transition: border-color 0.14s ease, box-shadow 0.14s ease, opacity 0.18s ease;
+  transition:
+    border-color 0.14s ease,
+    box-shadow 0.14s ease,
+    opacity 0.18s ease;
 }
 
 .zone-gateway:hover {
@@ -308,7 +311,11 @@
   justify-content: space-between;
   gap: 4px;
   cursor: pointer;
-  transition: background 0.14s ease, border-color 0.14s ease, opacity 0.18s ease, box-shadow 0.14s ease;
+  transition:
+    background 0.14s ease,
+    border-color 0.14s ease,
+    opacity 0.18s ease,
+    box-shadow 0.14s ease;
 }
 
 .svc-card:hover {
@@ -408,7 +415,9 @@
   fill: none;
   stroke-linecap: round;
   stroke-linejoin: round;
-  transition: opacity 0.18s ease, stroke-width 0.15s ease;
+  transition:
+    opacity 0.18s ease,
+    stroke-width 0.15s ease;
 }
 
 .ortho-edge-path.dimmed {
@@ -422,8 +431,12 @@
 }
 
 @keyframes edge-flow {
-  from { stroke-dashoffset: 24; }
-  to { stroke-dashoffset: 0; }
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 
 .edge-label-pill {
@@ -545,7 +558,9 @@
   color: var(--text);
   cursor: pointer;
   word-break: break-all;
-  transition: border-color 0.14s ease, color 0.14s ease;
+  transition:
+    border-color 0.14s ease,
+    color 0.14s ease;
 }
 
 .pill-copy:hover {

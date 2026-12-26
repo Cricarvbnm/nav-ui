@@ -1,0 +1,221 @@
+# nav-ui 拓扑配置示例（中文注释版）
+# 将此文件复制为 `public/topology.yaml`（或直接把 `topology.yaml` 放到 `dist/` 同级目录）
+# 然后按你的实际环境修改即可。
+
+meta:
+  # 显示在顶部栏与浏览器标题栏（<title>）。
+  title: Homelab 服务拓扑
+  subtitle: 多节点示例拓扑
+  # 可选的默认界面语言："en" 或 "zh"。
+  # 省略时自动跟随浏览器语言。
+  # lang: zh
+
+# 可选：显示在顶部栏的快捷入口按钮。
+quickLinks:
+  - label: Jellyfin
+    url: https://jellyfin.example.ts.net
+  - label: Grafana
+    url: https://grafana.example.ts.net
+  # 设 internal: true 可在当前标签页打开。
+  - label: 文档
+    url: https://github.com/Cricarvbnm/nav-ui
+
+# 可选：徽章字典，供 `nodes[].badge`、`gateway.badge` 和 `zones[].networks[].badge` 引用。
+# 内置纯视觉色板（tone）：orange、green、blue、sky、purple、neutral。
+# 若节点填写了未在此处声明的 badge 值，会自动以 neutral（中性灰）显示原始文本。
+badges:
+  public:
+    label: 公网
+    tone: orange
+  tailscale:
+    label: Tailscale
+    tone: green
+  lan:
+    label: LAN
+    tone: blue
+  storage:
+    label: 存储
+    tone: sky
+  local:
+    label: 本地
+    tone: neutral
+
+# 连线分类，对应顶部栏的图层过滤按钮。
+# 这里的每个键名都会被 `edges[].type` 引用。
+edgeTypes:
+  service:
+    label: 业务调用
+    colorDark: '#34d399'
+    colorLight: '#059669'
+    dashed: false
+    enabled: true
+  proxy:
+    label: 代理出站
+    colorDark: '#a78bfa'
+    colorLight: '#7c3aed'
+    dashed: false
+    enabled: true
+  tunnel:
+    label: 内网穿透
+    colorDark: '#fb923c'
+    colorLight: '#ea580c'
+    dashed: false
+    enabled: true
+  storage:
+    label: 存储依赖
+    colorDark: '#38bdf8'
+    colorLight: '#0284c7'
+    dashed: true
+    enabled: true
+
+# Zone 代表一台物理机、虚拟机或云服务器节点。
+zones:
+  - id: homelab
+    title: 家庭服务器
+    tag: arch-linux
+    # 可选：显示在 Zone 顶部的可点击复制网络地址列表。
+    # 每项可填写 `badge`（引用上方 badges）或直接填写 `tone` 色板名。
+    networks:
+      - scope: Tailscale
+        badge: tailscale
+        host: lab.example.ts.net
+        ip: 100.64.0.10
+      - scope: LAN
+        badge: lan
+        host: lab.local
+        ip: 192.168.1.10
+    # 可选：嵌入在 Zone 顶部的反向代理 / 网关栏。
+    gateway:
+      id: gw-lab-caddy
+      name: Caddy
+      badge: tailscale
+      port: ':443'
+      role: 内网 HTTPS 反向代理
+      runtime: systemd
+      summary: 终结 Tailscale TLS 并将请求转发至本机各服务。
+      endpoints:
+        - https://lab.example.ts.net
+    # Zone 内渲染的服务卡片列表。
+    nodes:
+      - id: svc-anistack
+        name: ANI-RSS
+        badge: tailscale
+        port: ':7789'
+        role: 自动追番订阅
+        runtime: podman-compose
+        url: https://anirss.example.ts.net
+        summary: 监控 RSS 订阅并自动向 qBittorrent 推送下载任务。
+        endpoints:
+          - https://anirss.example.ts.net
+          - http://127.0.0.1:7789
+      - id: svc-qb
+        name: qBittorrent
+        badge: tailscale
+        port: ':8080 / BT :6881'
+        role: BT 下载器
+        runtime: podman-compose
+        url: https://qb.example.ts.net
+        summary: 将下载内容写入共享存储卷，方便硬链接整理。
+        endpoints:
+          - https://qb.example.ts.net
+      - id: svc-jellyfin
+        name: Jellyfin
+        badge: tailscale
+        port: ':8096'
+        role: 媒体流服务器
+        runtime: podman-compose
+        url: https://jellyfin.example.ts.net
+        summary: 读取整理后的媒体库并提供硬件转码播放。
+        endpoints:
+          - https://jellyfin.example.ts.net
+      - id: svc-grafana
+        name: Grafana
+        badge: lan
+        port: ':3000'
+        role: 监控仪表盘
+        runtime: systemd
+        url: https://grafana.example.ts.net
+        summary: 展示各节点的主机与服务健康指标。
+        endpoints:
+          - https://grafana.example.ts.net
+      - id: svc-storage
+        name: 媒体存储池
+        badge: storage
+        port: /storage
+        role: 共享 Btrfs 卷
+        runtime: btrfs
+        summary: 持久化媒体与下载目录，支持同盘硬链接。
+        endpoints:
+          - /storage/media
+
+  - id: edge-vps
+    title: 边缘 VPS
+    tag: debian
+    networks:
+      - scope: 公网
+        badge: public
+        host: edge.example.com
+      - scope: Tailscale
+        badge: tailscale
+        host: edge.example.ts.net
+        ip: 100.64.0.20
+    gateway:
+      id: gw-vps-caddy
+      name: Caddy Edge
+      badge: public
+      port: ':443'
+      role: 公网 TLS 入口
+      runtime: systemd
+      summary: 负责公网反向代理与自动 ACME 证书续期。
+      endpoints:
+        - https://edge.example.com
+    nodes:
+      - id: svc-frps
+        name: frps
+        badge: public
+        port: ':7000'
+        role: 内网穿透服务端
+        runtime: systemd
+        summary: 无需打开家庭公网端口即可安全暴露指定内网服务。
+        endpoints:
+          - edge.example.com:7000
+      - id: svc-mihomo
+        name: Mihomo
+        badge: public
+        port: ':8443'
+        role: 代理出站节点
+        runtime: systemd
+        summary: 加密出站代理节点，与 Caddy 共享 TLS 证书。
+        endpoints:
+          - edge.example.com:8443
+
+# 有向连线，连接任意节点 ID（支持 Zone 内和跨 Zone 连线）。
+edges:
+  - from: svc-anistack
+    to: svc-qb
+    type: service
+    label: 推送任务
+  - from: svc-qb
+    to: svc-storage
+    type: storage
+    label: 写入
+  - from: svc-anistack
+    to: svc-storage
+    type: storage
+    label: 硬链接
+  - from: svc-jellyfin
+    to: svc-storage
+    type: storage
+    label: 读取
+  - from: svc-grafana
+    to: svc-frps
+    type: tunnel
+    label: 指标隧道
+  - from: svc-qb
+    to: svc-mihomo
+    type: proxy
+    label: 出站代理
+  - from: svc-jellyfin
+    to: svc-mihomo
+    type: proxy
+    label: 元数据刮削

@@ -17,9 +17,7 @@ const elk = new ELK();
 export async function buildElkLayout(topology, activeLayers = null) {
   const zones = topology.zones || [];
   const allEdges = topology.edges || [];
-  const visibleEdges = activeLayers
-    ? allEdges.filter((e) => activeLayers.has(e.type))
-    : allEdges;
+  const visibleEdges = activeLayers ? allEdges.filter((e) => activeLayers.has(e.type)) : allEdges;
 
   const nodeIds = new Set();
   const nodeMetaMap = new Map();

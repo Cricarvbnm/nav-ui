@@ -12,16 +12,33 @@ export function computeZoneTopPadding(zone) {
   return 56 + netCount * 24 + (hasGateway ? 58 : 0) + 16;
 }
 
-export const EXPOSURE_META = {
-  public: { label: '公网', cls: 'exp-public' },
-  tailscale: { label: 'Tailscale', cls: 'exp-tailscale' },
-  lan: { label: 'LAN', cls: 'exp-lan' },
-  local: { label: '本地', cls: 'exp-local' },
-  storage: { label: '存储', cls: 'exp-storage' },
-};
+export const BADGE_TONES = new Set(['orange', 'green', 'blue', 'sky', 'purple', 'neutral']);
 
-export function getExposureMeta(exposure) {
-  return EXPOSURE_META[exposure] || { label: exposure || '未知', cls: 'exp-local' };
+export function resolveBadge(badgeKey, badgeDefs = null) {
+  if (!badgeKey) return null;
+  const key = String(badgeKey);
+  const def = badgeDefs?.[key];
+
+  if (typeof def === 'string' && def.trim()) {
+    return { label: def.trim(), cls: 'tone-neutral' };
+  }
+  if (def && typeof def === 'object') {
+    const label = typeof def.label === 'string' && def.label.trim() ? def.label.trim() : key;
+    const tone = BADGE_TONES.has(def.tone) ? def.tone : 'neutral';
+    return { label, cls: `tone-${tone}` };
+  }
+  return { label: key, cls: 'tone-neutral' };
+}
+
+export function resolveToneClass(toneOrBadgeKey, badgeDefs = null) {
+  if (BADGE_TONES.has(toneOrBadgeKey)) {
+    return `tone-${toneOrBadgeKey}`;
+  }
+  const def = toneOrBadgeKey && badgeDefs ? badgeDefs[toneOrBadgeKey] : null;
+  if (def && typeof def === 'object' && BADGE_TONES.has(def.tone)) {
+    return `tone-${def.tone}`;
+  }
+  return 'tone-neutral';
 }
 
 export function isLightTheme() {
